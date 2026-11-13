@@ -1,3 +1,4 @@
+# FILE: textify.yml
 output_file: codebase.txt
 format: tags
 tree: true
@@ -59,3 +60,15 @@ dirs:
   crates/crabmotion-cli:
     enabled: true
     group: core
+  dist:
+    enabled: false
+
+  _dev:
+    enabled: true
+    include:
+      - /docs
+    exclude:
+      - /scripts
+    extensions:
+      - md
+      

@@ -83,6 +83,27 @@ cargo run -p crabmotion-cli -- info examples/demo.motion
 ```
 
 ### 3. Render Frames (`render`)
+# Render in release mode for 10x faster output
+cargo run --release -p crabmotion-cli -- render examples/demo.motion -o dist/demo_frames/
+```
+
+### 4. Live Visual Preview & Hot Reload (`watch`)
+Opens an interactive, resizable preview window that automatically fits any window dimension or tiling layout while preserving the video aspect ratio (with black letterboxing/pillarboxing):
+
+```bash
+# Watch the demo project
+cargo run -p crabmotion-cli -- watch examples/demo.motion
+
+# Run in release mode for ultra-smooth 60fps preview
+cargo run --release -p crabmotion-cli -- watch examples/demo.motion
+```
+
+#### Preview Controls:
+- **`[Space]`**: Play / Pause playback.
+- **`[Left]` / `[Right]`**: Step backward/forward 1 frame (pauses and scrubs).
+- **`[R]`**: Rewind playhead to `0.0s`.
+- **`[Esc]`**: Close window.
+- **Auto Hot-Reload**: Save any edits in `examples/demo.motion`; the preview window instantly reloads the scene in place without losing your playhead scrub position. If a syntax error is introduced, it retains the last valid frame and logs the diagnostic pointer to the console.
 Evaluates the scene deterministically at each time step and writes PPM image frames:
 ```bash
 # Render to default directory (dist/)
