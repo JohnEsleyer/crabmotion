@@ -1,0 +1,10 @@
+{
+  "iconDefinitions": {
+    "_motion_file": {
+      "iconPath": "./motion-icon.svg"
+    }
+  },
+  "fileExtensions": {
+    "motion": "_motion_file"
+  }
+}

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="crabGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff5f56"/>
+      <stop offset="100%" stop-color="#e03131"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Shell Body -->
+  <path d="M 12 36 C 12 20 20 14 32 14 C 44 14 52 20 52 36 C 52 48 44 54 32 54 C 20 54 12 48 12 36 Z" fill="url(#crabGrad)"/>
+
+  <!-- Left Claw -->
+  <path d="M 18 20 C 14 12 6 12 8 20 C 10 26 16 28 18 24 Z" fill="#ff5f56"/>
+  <path d="M 8 16 C 5 13 4 7 11 9 C 15 11 15 17 8 16 Z" fill="#e03131"/>
+
+  <!-- Right Claw -->
+  <path d="M 46 20 C 50 12 58 12 56 20 C 54 26 48 28 46 24 Z" fill="#ff5f56"/>
+  <path d="M 56 16 C 59 13 60 7 53 9 C 49 11 49 17 56 16 Z" fill="#e03131"/>
+
+  <!-- Eyes -->
+  <circle cx="25" cy="22" r="3.5" fill="#ffffff"/>
+  <circle cx="26" cy="22" r="1.8" fill="#1b1c24"/>
+  <circle cx="39" cy="22" r="3.5" fill="#ffffff"/>
+  <circle cx="38" cy="22" r="1.8" fill="#1b1c24"/>
+
+  <!-- Play Symbol (Motion) -->
+  <polygon points="28,32 40,39 28,46" fill="#ffffff"/>
+</svg>

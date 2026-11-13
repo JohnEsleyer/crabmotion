@@ -1,0 +1,91 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Crabmotion",
+  "scopeName": "source.motion",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#keywords" },
+    { "include": "#strings" },
+    { "include": "#colors" },
+    { "include": "#units-and-numbers" },
+    { "include": "#functions" },
+    { "include": "#properties" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.motion",
+          "match": "//.*$"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.motion",
+          "match": "\\b(project|component|box|text|clip|audio|overlay|transition|effect|import|as)\\b"
+        },
+        {
+          "name": "keyword.operator.timeline.motion",
+          "match": "\\b(at|for|trim|ease)\\b"
+        }
+      ]
+    },
+    "functions": {
+      "patterns": [
+        {
+          "name": "entity.name.function.motion",
+          "match": "\\b(spring|animate|cross_dissolve|fade|slide_up|slide_down|slide_left|slide_right)\\b(?=\\s*\\()"
+        }
+      ]
+    },
+    "properties": {
+      "patterns": [
+        {
+          "name": "variable.other.property.motion",
+          "match": "\\b(resolution|fps|background|duration|start|volume|fade_in|fade_out|width|height|direction|align_items|justify_content|gap|padding|radius|opacity|font_family|font_size|font_weight|color)\\b(?=\\s*:)"
+        }
+      ]
+    },
+    "colors": {
+      "patterns": [
+        {
+          "name": "constant.other.color.hex.motion",
+          "match": "#[0-9a-fA-F]{3,8}\\b"
+        }
+      ]
+    },
+    "units-and-numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.resolution.motion",
+          "match": "\\b[0-9]+x[0-9]+\\b"
+        },
+        {
+          "name": "constant.numeric.dimension.motion",
+          "match": "\\b[0-9]+(\\.[0-9]+)?(px|%|s|ms|fps)\\b"
+        },
+        {
+          "name": "constant.numeric.float.motion",
+          "match": "\\b[0-9]+(\\.[0-9]+)?\\b"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.motion",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.motion",
+              "match": "\\\\."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

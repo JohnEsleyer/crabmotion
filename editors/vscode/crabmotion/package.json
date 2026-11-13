@@ -1,0 +1,48 @@
+{
+  "name": "crabmotion",
+  "displayName": "Crabmotion Language Support",
+  "description": "Syntax highlighting and language support for Crabmotion (.motion) files",
+  "version": "0.1.0",
+  "publisher": "crabmotion",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "File Icons"
+  ],
+  "icon": "./icons/motion-icon.svg",
+  "contributes": {
+    "languages": [
+      {
+        "id": "motion",
+        "aliases": [
+          "Crabmotion",
+          "motion"
+        ],
+        "extensions": [
+          ".motion"
+        ],
+        "icon": {
+          "light": "./icons/motion-icon.svg",
+          "dark": "./icons/motion-icon.svg"
+        },
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "motion",
+        "scopeName": "source.motion",
+        "path": "./syntaxes/motion.tmLanguage.json"
+      }
+    ],
+    "iconThemes": [
+      {
+        "id": "crabmotion-icons",
+        "label": "Crabmotion Icons",
+        "path": "./icons/icon-theme.json"
+      }
+    ]
+  }
+}
