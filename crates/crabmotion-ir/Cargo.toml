@@ -1,0 +1,8 @@
+[package]
+name = "crabmotion-ir"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+crabmotion-compiler = { path = "../crabmotion-compiler" }
+thiserror.workspace = true

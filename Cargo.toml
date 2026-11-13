@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/crabmotion-compiler",
+    "crates/crabmotion-ir",
+    "crates/crabmotion-layout",
+    "crates/crabmotion-render",
+    "crates/crabmotion-cli",
+]
+
+[workspace.dependencies]
+thiserror = "1.0"
+anyhow = "1.0"

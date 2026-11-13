@@ -1,0 +1,56 @@
+project {
+    resolution: 1280x720
+    fps: 30
+    background: #0d0f18
+}
+
+// Scene 1: Animated Banner
+box {
+    duration: 2.5s
+    direction: column
+    align_items: center
+    justify_content: center
+    gap: 24px
+    padding: 60px
+    background: #1e2238
+    radius: 16px
+    opacity: spring(from: 0.0, to: 1.0, stiffness: 220, damping: 18)
+
+    text("CRABMOTION") {
+        font_family: "Inter"
+        font_weight: bold
+        font_size: 48px
+        color: #ffffff
+    }
+
+    text("Code-First Native Video Engine") {
+        font_family: "Inter"
+        font_weight: regular
+        font_size: 24px
+        color: #7b88a8
+    }
+}
+
+// Transition overlapping previous scene by 0.5s
+transition cross_dissolve(duration: 0.5s)
+
+// Scene 2: Secondary Content Card
+box {
+    duration: 3.0s
+    direction: column
+    padding: 40px
+    background: #232742
+    opacity: 1.0
+
+    text("Engine Architecture") {
+        font_family: "Inter"
+        font_size: 32px
+        color: #61afef
+    }
+
+    text("Zero Chromium overhead. 100% Rust.") {
+        font_family: "Inter"
+        font_size: 20px
+        color: #abb2bf
+    }
+}

@@ -1,0 +1,11 @@
+# Ignore all private dev folders and tooling artifacts
+_*
+codebase.txt
+
+# Rust build artifacts
+target/
+**/*.rs.bk
+Cargo.lock
+
+# dist
+dist

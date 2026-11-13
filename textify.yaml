@@ -1,0 +1,61 @@
+output_file: codebase.txt
+format: tags
+tree: true
+max_file_size: 512000
+
+# Textify groups for granular dumps
+signatures_groups:
+  - compiler-ast
+  - ir-types
+  - render-shaders
+
+full_code_groups:
+  - core
+  - compiler
+  - ir
+  - layout
+  - media
+  - render
+  - preview
+
+dirs:
+  .:
+    enabled: true
+    extensions:
+      - rs
+      - toml
+      - wgsl
+      - motion
+      - md
+      - yaml
+    exclude:
+      - target/**
+      - Cargo.lock
+
+  crates/crabmotion-compiler:
+    enabled: true
+    group: compiler
+
+  crates/crabmotion-ir:
+    enabled: true
+    group: ir
+
+  crates/crabmotion-layout:
+    enabled: true
+    group: layout
+
+  crates/crabmotion-media:
+    enabled: true
+    group: media
+
+  crates/crabmotion-render:
+    enabled: true
+    group: render
+
+  crates/crabmotion-preview:
+    enabled: true
+    group: preview
+
+  crates/crabmotion-cli:
+    enabled: true
+    group: core
