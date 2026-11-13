@@ -13,7 +13,8 @@ USAGE:
 COMMANDS:
     check  <file.motion>                      Validate syntax and check diagnostics
     info   <file.motion>                      Print timeline track alignment & properties
-    render <file.motion> -o <output_dir>      Render frames to PPM images
+    render <file.motion> -o <output.mp4|dir>  Render directly to MP4 (FFmpeg pipe) or frame directory
+    watch  <file.motion>                      Live hot-reload file watcher
 "#);
 }
 
@@ -34,9 +35,9 @@ fn main() -> Result<()> {
             commands::info::execute(&PathBuf::from(&args[2]))?;
         }
         "render" => {
-            if args.len() < 3 { bail!("Missing input file. Example: crabmotion render input.motion -o output/"); }
+            if args.len() < 3 { bail!("Missing input file. Example: crabmotion render input.motion -o output.mp4"); }
             let input = PathBuf::from(&args[2]);
-            let mut output = PathBuf::from("dist");
+            let mut output = PathBuf::from("output.mp4");
             let mut i = 3;
             while i < args.len() {
                 if args[i] == "-o" && i + 1 < args.len() {
@@ -46,6 +47,10 @@ fn main() -> Result<()> {
                 i += 1;
             }
             commands::render::execute(&input, &output)?;
+        }
+        "watch" => {
+            if args.len() < 3 { bail!("Missing input file. Example: crabmotion watch input.motion"); }
+            commands::watch::execute(&PathBuf::from(&args[2]))?;
         }
         "help" | "--help" | "-h" => {
             print_usage();

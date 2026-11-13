@@ -4,5 +4,7 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
+crabmotion-compiler = { path = "../crabmotion-compiler" }
 crabmotion-ir = { path = "../crabmotion-ir" }
+taffy.workspace = true
 thiserror.workspace = true

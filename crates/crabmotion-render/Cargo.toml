@@ -5,4 +5,6 @@ edition = "2021"
 
 [dependencies]
 crabmotion-ir = { path = "../crabmotion-ir" }
+fontdue.workspace = true
 thiserror.workspace = true
+anyhow.workspace = true

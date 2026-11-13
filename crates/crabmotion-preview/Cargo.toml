@@ -1,0 +1,14 @@
+[package]
+name = "crabmotion-preview"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+crabmotion-compiler = { path = "../crabmotion-compiler" }
+crabmotion-ir = { path = "../crabmotion-ir" }
+crabmotion-layout = { path = "../crabmotion-layout" }
+crabmotion-render = { path = "../crabmotion-render" }
+notify.workspace = true
+minifb = "0.27"
+thiserror.workspace = true
+anyhow.workspace = true

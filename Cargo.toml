@@ -5,9 +5,13 @@ members = [
     "crates/crabmotion-ir",
     "crates/crabmotion-layout",
     "crates/crabmotion-render",
+    "crates/crabmotion-preview",
     "crates/crabmotion-cli",
 ]
 
 [workspace.dependencies]
 thiserror = "1.0"
 anyhow = "1.0"
+taffy = "0.5"
+fontdue = "0.9"
+notify = "6.1"

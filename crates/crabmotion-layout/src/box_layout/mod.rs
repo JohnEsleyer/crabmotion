@@ -1,24 +1,63 @@
-use crabmotion_ir::graph::SceneGraph;
-
-#[derive(Debug, Clone, Copy)]
-pub struct LayoutRect {
-    pub x: f32,
-    pub y: f32,
-    pub width: f32,
-    pub height: f32,
-}
+use crabmotion_ir::graph::{SceneGraph, SceneNode};
+use taffy::prelude::*;
 
 pub fn compute_layout(scene: &mut SceneGraph) {
-    // Layout normalization pass across the scene graph
-    for node in &mut scene.nodes {
-        match node {
-            crabmotion_ir::graph::SceneNode::Box(b) => {
-                b.x = b.x.clamp(0.0, scene.width as f32);
-                b.y = b.y.clamp(0.0, scene.height as f32);
-            }
-            crabmotion_ir::graph::SceneNode::Text(t) => {
-                t.x = t.x.clamp(0.0, scene.width as f32);
-                t.y = t.y.clamp(0.0, scene.height as f32);
+    let mut taffy: TaffyTree<()> = TaffyTree::new();
+
+    let root_style = Style {
+        size: Size {
+            width: length(scene.width as f32),
+            height: length(scene.height as f32),
+        },
+        flex_direction: FlexDirection::Column,
+        justify_content: Some(JustifyContent::Center),
+        align_items: Some(AlignItems::Center),
+        ..Default::default()
+    };
+
+    let mut children_nodes = Vec::new();
+    for node in &scene.nodes {
+        let (w, h) = match node {
+            SceneNode::Box(b) => (b.width, b.height),
+            SceneNode::Text(t) => (t.font_size * t.text.len() as f32 * 0.6, t.font_size * 1.3),
+        };
+
+        let child_style = Style {
+            size: Size {
+                width: length(w),
+                height: length(h),
+            },
+            margin: Rect {
+                left: length(0.0),
+                right: length(0.0),
+                top: length(8.0),
+                bottom: length(8.0),
+            },
+            ..Default::default()
+        };
+
+        if let Ok(child) = taffy.new_leaf(child_style) {
+            children_nodes.push(child);
+        }
+    }
+
+    if let Ok(root) = taffy.new_with_children(root_style, &children_nodes) {
+        if taffy.compute_layout(root, Size::MAX_CONTENT).is_ok() {
+            for (i, child) in children_nodes.iter().enumerate() {
+                if let Ok(layout) = taffy.layout(*child) {
+                    if let Some(target) = scene.nodes.get_mut(i) {
+                        match target {
+                            SceneNode::Box(b) => {
+                                b.x = layout.location.x;
+                                b.y = layout.location.y;
+                            }
+                            SceneNode::Text(t) => {
+                                t.x = layout.location.x;
+                                t.y = layout.location.y;
+                            }
+                        }
+                    }
+                }
             }
         }
     }

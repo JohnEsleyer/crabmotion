@@ -9,3 +9,6 @@ Cargo.lock
 
 # dist
 dist
+
+# .mp4s
+*.mp4

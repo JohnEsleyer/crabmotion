@@ -8,4 +8,5 @@ crabmotion-compiler = { path = "../crabmotion-compiler" }
 crabmotion-ir = { path = "../crabmotion-ir" }
 crabmotion-layout = { path = "../crabmotion-layout" }
 crabmotion-render = { path = "../crabmotion-render" }
+crabmotion-preview = { path = "../crabmotion-preview" }
 anyhow.workspace = true
