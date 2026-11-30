@@ -1,3 +1,4 @@
+use crabmotion_ir::ScaleMode;
 use std::collections::{HashMap, VecDeque};
 use std::io::{BufReader, Read};
 use std::path::Path;
@@ -13,6 +14,7 @@ struct StreamKey {
     width: u32,
     height: u32,
     fps_bits: u64,
+    scale_mode: ScaleMode,
 }
 
 struct VideoStream {
@@ -20,6 +22,7 @@ struct VideoStream {
     width: u32,
     height: u32,
     fps: f64,
+    scale_mode: ScaleMode,
     child: Option<Child>,
     stdout: Option<BufReader<ChildStdout>>,
     next_frame_idx: u64,
@@ -30,12 +33,13 @@ struct VideoStream {
 }
 
 impl VideoStream {
-    fn new(src: String, width: u32, height: u32, fps: f64) -> Self {
+    fn new(src: String, width: u32, height: u32, fps: f64, scale_mode: ScaleMode) -> Self {
         Self {
             src,
             width,
             height,
             fps: if fps > 0.0 { fps } else { 30.0 },
+            scale_mode,
             child: None,
             stdout: None,
             next_frame_idx: 0,
@@ -63,10 +67,20 @@ impl VideoStream {
             return false;
         }
 
-        let vf = format!(
-            "fps={},scale={}:{}:force_original_aspect_ratio=decrease,pad={}:{}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1",
-            self.fps, self.width, self.height, self.width, self.height
-        );
+        let vf = match self.scale_mode {
+            ScaleMode::Fit => format!(
+                "fps={},scale={}:{}:force_original_aspect_ratio=decrease,pad={}:{}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1",
+                self.fps, self.width, self.height, self.width, self.height
+            ),
+            ScaleMode::Fill => format!(
+                "fps={},scale={}:{}:force_original_aspect_ratio=increase,crop={}:{},setsar=1",
+                self.fps, self.width, self.height, self.width, self.height
+            ),
+            ScaleMode::Stretch => format!(
+                "fps={},scale={}:{},setsar=1",
+                self.fps, self.width, self.height
+            ),
+        };
 
         let mut cmd = Command::new("ffmpeg");
         cmd.args(["-v", "error"]);
@@ -203,6 +217,7 @@ impl VideoCache {
         width: u32,
         height: u32,
         fps: f64,
+        scale_mode: ScaleMode,
     ) -> Option<Arc<Vec<u8>>> {
         let effective_fps = if fps > 0.0 { fps } else { 30.0 };
         let key = StreamKey {
@@ -210,12 +225,12 @@ impl VideoCache {
             width,
             height,
             fps_bits: effective_fps.to_bits(),
+            scale_mode,
         };
 
-        let stream = self
-            .streams
-            .entry(key)
-            .or_insert_with(|| VideoStream::new(src.to_string(), width, height, effective_fps));
+        let stream = self.streams.entry(key).or_insert_with(|| {
+            VideoStream::new(src.to_string(), width, height, effective_fps, scale_mode)
+        });
 
         stream.get_frame(source_time)
     }

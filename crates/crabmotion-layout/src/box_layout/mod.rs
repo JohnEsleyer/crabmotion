@@ -19,9 +19,11 @@ pub fn compute_layout(scene: &mut SceneGraph) {
     let mut scene_indices = Vec::new();
     for (idx, node) in scene.nodes.iter().enumerate() {
         let (w, h) = match node {
-            SceneNode::Box(b) => (b.width, b.height),
-            SceneNode::Text(t) => (t.font_size * t.text.len() as f32 * 0.6, t.font_size * 1.3),
-            SceneNode::Video(_) => continue,
+            SceneNode::Box(b) if !b.anchored => (b.width, b.height),
+            SceneNode::Text(t) if !t.anchored => {
+                (t.font_size * t.text.len() as f32 * 0.6, t.font_size * 1.3)
+            }
+            _ => continue,
         };
 
         let child_style = Style {

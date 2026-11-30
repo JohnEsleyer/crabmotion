@@ -7,7 +7,22 @@ pub struct FfmpegPipe {
 }
 
 impl FfmpegPipe {
-    pub fn open<P: AsRef<Path>>(output_path: P, width: u32, height: u32, fps: f64) -> io::Result<Self> {
+    pub fn open<P: AsRef<Path>>(
+        output_path: P,
+        width: u32,
+        height: u32,
+        fps: f64,
+    ) -> io::Result<Self> {
+        Self::open_with_audio(output_path, width, height, fps, None)
+    }
+
+    pub fn open_with_audio<P: AsRef<Path>>(
+        output_path: P,
+        width: u32,
+        height: u32,
+        fps: f64,
+        audio_wav_path: Option<&Path>,
+    ) -> io::Result<Self> {
         let ext = output_path
             .as_ref()
             .extension()
@@ -29,6 +44,11 @@ impl FfmpegPipe {
             "-".into(),
         ];
 
+        if let Some(wav_path) = audio_wav_path {
+            args.extend(["-i".into(), wav_path.to_string_lossy().into_owned()]);
+            args.extend(["-map".into(), "0:v:0".into(), "-map".into(), "1:a:0".into()]);
+        }
+
         if ext == "webm" {
             args.extend([
                 "-c:v".into(),
@@ -40,6 +60,9 @@ impl FfmpegPipe {
                 "-crf".into(),
                 "24".into(),
             ]);
+            if audio_wav_path.is_some() {
+                args.extend(["-c:a".into(), "libopus".into(), "-b:a".into(), "128k".into()]);
+            }
         } else {
             args.extend([
                 "-c:v".into(),
@@ -51,6 +74,13 @@ impl FfmpegPipe {
                 "-crf".into(),
                 "18".into(),
             ]);
+            if audio_wav_path.is_some() {
+                args.extend(["-c:a".into(), "aac".into(), "-b:a".into(), "192k".into()]);
+            }
+        }
+
+        if audio_wav_path.is_some() {
+            args.push("-shortest".into());
         }
 
         args.push(output_path.as_ref().to_string_lossy().into_owned());

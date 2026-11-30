@@ -1,0 +1,14 @@
+project {
+    resolution: 1280x720
+    fps: 30
+    background: #10131c
+}
+
+// A source clip placed directly on the timeline.
+clip "clip.mp4" {
+    duration: 11.58s
+    scale: fit
+    volume: 0.8
+    fade_in: 0.4s
+    fade_out: 0.8s
+}

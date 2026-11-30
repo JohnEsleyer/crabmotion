@@ -11,16 +11,24 @@ pub struct Parser {
 impl Parser {
     pub fn new(source: &str) -> Self {
         let mut lexer = Lexer::new(source);
-        let tokens = lexer.tokenize().unwrap_or_else(|_| vec![Token::new(TokenKind::Eof, SourceSpan::zero())]);
+        let tokens = lexer
+            .tokenize()
+            .unwrap_or_else(|_| vec![Token::new(TokenKind::Eof, SourceSpan::zero())]);
         Self { tokens, cursor: 0 }
     }
 
     fn peek(&self) -> &TokenKind {
-        &self.tokens.get(self.cursor).map(|t| &t.kind).unwrap_or(&TokenKind::Eof)
+        self.tokens
+            .get(self.cursor)
+            .map(|t| &t.kind)
+            .unwrap_or(&TokenKind::Eof)
     }
 
     fn current_span(&self) -> SourceSpan {
-        self.tokens.get(self.cursor).map(|t| t.span).unwrap_or(SourceSpan::zero())
+        self.tokens
+            .get(self.cursor)
+            .map(|t| t.span)
+            .unwrap_or(SourceSpan::zero())
     }
 
     fn advance(&mut self) -> Token {
@@ -67,16 +75,26 @@ impl Parser {
                 TokenKind::Audio => {
                     items.push(TimelineItem::Audio(self.parse_audio_node()?));
                 }
+                TokenKind::Overlay => {
+                    items.push(TimelineItem::Overlay(self.parse_overlay_node()?));
+                }
                 TokenKind::Transition => {
                     items.push(TimelineItem::Transition(self.parse_transition_node()?));
                 }
                 _ => {
-                    return Err(Diagnostic::error(format!("Unexpected token: {:?}", self.peek()), self.current_span()));
+                    return Err(Diagnostic::error(
+                        format!("Unexpected token: {:?}", self.peek()),
+                        self.current_span(),
+                    ));
                 }
             }
         }
 
-        Ok(ProjectFile { config, components, items })
+        Ok(ProjectFile {
+            config,
+            components,
+            items,
+        })
     }
 
     fn parse_project_config(&mut self) -> Result<ProjectConfig, Diagnostic> {
@@ -103,7 +121,12 @@ impl Parser {
                     self.expect(TokenKind::Colon)?;
                     match self.advance().kind {
                         TokenKind::Number(n) | TokenKind::Fps(n) => fps = n,
-                        other => return Err(Diagnostic::error(format!("Expected fps number, found {other:?}"), self.current_span())),
+                        other => {
+                            return Err(Diagnostic::error(
+                                format!("Expected fps number, found {other:?}"),
+                                self.current_span(),
+                            ))
+                        }
                     }
                 }
                 TokenKind::Ident(id) if id == "background" => {
@@ -112,7 +135,12 @@ impl Parser {
                     match self.advance().kind {
                         TokenKind::HexColor(hex) => background = hex,
                         TokenKind::StringLit(s) => background = s,
-                        other => return Err(Diagnostic::error(format!("Expected color, found {other:?}"), self.current_span())),
+                        other => {
+                            return Err(Diagnostic::error(
+                                format!("Expected color, found {other:?}"),
+                                self.current_span(),
+                            ))
+                        }
                     }
                 }
                 _ => {
@@ -135,7 +163,12 @@ impl Parser {
         let start_span = self.expect(TokenKind::Component)?.span;
         let name = match self.advance().kind {
             TokenKind::Ident(id) => id,
-            other => return Err(Diagnostic::error(format!("Expected component identifier, found {other:?}"), self.current_span())),
+            other => {
+                return Err(Diagnostic::error(
+                    format!("Expected component identifier, found {other:?}"),
+                    self.current_span(),
+                ))
+            }
         };
 
         self.expect(TokenKind::OpenParen)?;
@@ -159,14 +192,14 @@ impl Parser {
         })
     }
 
-    pub fn parse_box_node(&mut self) -> Result<BoxNode, Diagnostic> {
-        let start_span = self.expect(TokenKind::Box)?.span;
-        self.expect(TokenKind::OpenBrace)?;
-
-        let mut node = BoxNode {
+    fn empty_box_node(span: SourceSpan) -> BoxNode {
+        BoxNode {
             duration: None,
             width: None,
             height: None,
+            x: None,
+            y: None,
+            anchor: None,
             direction: None,
             align_items: None,
             justify_content: None,
@@ -175,10 +208,25 @@ impl Parser {
             background: None,
             radius: None,
             opacity: None,
+            blend: None,
+            z_index: 0,
             children: Vec::new(),
             overlays: Vec::new(),
-            span: start_span,
-        };
+            audio: Vec::new(),
+            span,
+        }
+    }
+
+    pub fn parse_box_node(&mut self) -> Result<BoxNode, Diagnostic> {
+        let start_span = self.expect(TokenKind::Box)?.span;
+        self.expect(TokenKind::OpenBrace)?;
+        let node = self.parse_box_body(start_span)?;
+        self.expect(TokenKind::CloseBrace)?;
+        Ok(node)
+    }
+
+    fn parse_box_body(&mut self, start_span: SourceSpan) -> Result<BoxNode, Diagnostic> {
+        let mut node = Self::empty_box_node(start_span);
 
         while *self.peek() != TokenKind::CloseBrace && *self.peek() != TokenKind::Eof {
             match self.peek() {
@@ -188,66 +236,20 @@ impl Parser {
                 TokenKind::Text => {
                     node.children.push(NodeChild::Text(self.parse_text_node()?));
                 }
+                TokenKind::Clip => {
+                    node.children.push(NodeChild::Clip(self.parse_clip_node()?));
+                }
                 TokenKind::Overlay => {
                     node.overlays.push(self.parse_overlay_node()?);
+                }
+                TokenKind::Audio => {
+                    node.audio.push(self.parse_audio_node()?);
                 }
                 TokenKind::Ident(id) => {
                     let prop = id.clone();
                     self.advance();
                     self.expect(TokenKind::Colon)?;
-
-                    match prop.as_str() {
-                        "duration" => {
-                            if let TokenKind::Seconds(s) = self.advance().kind {
-                                node.duration = Some(s);
-                            }
-                        }
-                        "width" => node.width = Some(self.parse_dim()?),
-                        "height" => node.height = Some(self.parse_dim()?),
-                        "direction" => {
-                            if let TokenKind::Ident(dir) = self.advance().kind {
-                                node.direction = Some(dir);
-                            }
-                        }
-                        "align_items" => {
-                            if let TokenKind::Ident(v) = self.advance().kind {
-                                node.align_items = Some(v);
-                            }
-                        }
-                        "justify_content" => {
-                            if let TokenKind::Ident(v) = self.advance().kind {
-                                node.justify_content = Some(v);
-                            }
-                        }
-                        "gap" => {
-                            if let TokenKind::Pixels(px) = self.advance().kind {
-                                node.gap = Some(px);
-                            }
-                        }
-                        "padding" => {
-                            if let TokenKind::Pixels(px) = self.advance().kind {
-                                node.padding = Some(px);
-                            }
-                        }
-                        "background" => {
-                            match self.advance().kind {
-                                TokenKind::HexColor(h) => node.background = Some(h),
-                                TokenKind::StringLit(s) => node.background = Some(s),
-                                _ => {}
-                            }
-                        }
-                        "radius" => {
-                            if let TokenKind::Pixels(px) = self.advance().kind {
-                                node.radius = Some(px);
-                            }
-                        }
-                        "opacity" => {
-                            node.opacity = Some(self.parse_expr()?);
-                        }
-                        _ => {
-                            self.advance();
-                        }
-                    }
+                    self.apply_box_property(&mut node, &prop)?;
                 }
                 _ => {
                     self.advance();
@@ -255,16 +257,218 @@ impl Parser {
             }
         }
 
-        self.expect(TokenKind::CloseBrace)?;
         Ok(node)
     }
 
-    fn parse_dim(&mut self) -> Result<DimVal, Diagnostic> {
+    fn apply_box_property(&mut self, node: &mut BoxNode, prop: &str) -> Result<(), Diagnostic> {
+        match prop {
+            "duration" => node.duration = Some(self.parse_time_seconds()?),
+            "width" => node.width = Some(self.parse_dim()?),
+            "height" => node.height = Some(self.parse_dim()?),
+            "x" | "left" => node.x = Some(self.parse_dim()?),
+            "y" | "top" => node.y = Some(self.parse_dim()?),
+            "anchor" => node.anchor = Some(self.parse_anchor()?),
+            "direction" => {
+                if let TokenKind::Ident(dir) = self.advance().kind {
+                    node.direction = Some(dir);
+                }
+            }
+            "align_items" => {
+                if let TokenKind::Ident(v) = self.advance().kind {
+                    node.align_items = Some(v);
+                }
+            }
+            "justify_content" => {
+                if let TokenKind::Ident(v) = self.advance().kind {
+                    node.justify_content = Some(v);
+                }
+            }
+            "gap" => {
+                if let TokenKind::Pixels(px) = self.advance().kind {
+                    node.gap = Some(px);
+                }
+            }
+            "padding" => {
+                if let TokenKind::Pixels(px) = self.advance().kind {
+                    node.padding = Some(px);
+                }
+            }
+            "background" => match self.advance().kind {
+                TokenKind::HexColor(h) => node.background = Some(h),
+                TokenKind::StringLit(s) => node.background = Some(s),
+                _ => {}
+            },
+            "radius" => {
+                if let TokenKind::Pixels(px) = self.advance().kind {
+                    node.radius = Some(px);
+                }
+            }
+            "opacity" => {
+                node.opacity = Some(self.parse_expr()?);
+            }
+            "blend" | "blend_mode" => {
+                node.blend = Some(self.parse_blend_mode()?);
+            }
+            "z_index" | "z" => {
+                node.z_index = self.parse_signed_number()?.round() as i32;
+            }
+            _ => {
+                self.advance();
+            }
+        }
+        Ok(())
+    }
+
+    fn parse_signed_number(&mut self) -> Result<f64, Diagnostic> {
+        let neg = if *self.peek() == TokenKind::Minus {
+            self.advance();
+            true
+        } else {
+            false
+        };
         match self.advance().kind {
-            TokenKind::Pixels(px) => Ok(DimVal::Px(px)),
-            TokenKind::Percentage(p) => Ok(DimVal::Percent(p)),
+            TokenKind::Number(n) => Ok(if neg { -n } else { n }),
+            other => Err(Diagnostic::error(
+                format!("Expected number, found {other:?}"),
+                self.current_span(),
+            )),
+        }
+    }
+
+    fn parse_time_seconds(&mut self) -> Result<f64, Diagnostic> {
+        match self.advance().kind {
+            TokenKind::Seconds(s) => Ok(s),
+            TokenKind::Milliseconds(ms) => Ok(ms / 1000.0),
+            TokenKind::Number(n) => Ok(n),
+            other => Err(Diagnostic::error(
+                format!("Expected time in seconds, found {other:?}"),
+                self.current_span(),
+            )),
+        }
+    }
+
+    fn parse_bool(&mut self) -> Result<bool, Diagnostic> {
+        match self.advance().kind {
+            TokenKind::Ident(id) if id == "true" => Ok(true),
+            TokenKind::Ident(id) if id == "false" => Ok(false),
+            other => Err(Diagnostic::error(
+                format!("Expected boolean (true/false), found {other:?}"),
+                self.current_span(),
+            )),
+        }
+    }
+
+    fn parse_dim(&mut self) -> Result<DimVal, Diagnostic> {
+        let neg = if *self.peek() == TokenKind::Minus {
+            self.advance();
+            true
+        } else {
+            false
+        };
+        match self.advance().kind {
+            TokenKind::Pixels(px) => Ok(DimVal::Px(if neg { -px } else { px })),
+            TokenKind::Percentage(p) => Ok(DimVal::Percent(if neg { -p } else { p })),
+            TokenKind::Number(n) if !neg => Ok(DimVal::Px(n as f32)),
+            TokenKind::Number(n) => Ok(DimVal::Px(-(n as f32))),
             TokenKind::Ident(id) if id == "auto" => Ok(DimVal::Auto),
-            other => Err(Diagnostic::error(format!("Expected dimension, found {other:?}"), self.current_span())),
+            other => Err(Diagnostic::error(
+                format!("Expected dimension, found {other:?}"),
+                self.current_span(),
+            )),
+        }
+    }
+
+    fn parse_anchor(&mut self) -> Result<Anchor, Diagnostic> {
+        let kind = match self.advance().kind {
+            TokenKind::Ident(id) => match id.as_str() {
+                "top_left" => AnchorKind::TopLeft,
+                "top_center" => AnchorKind::TopCenter,
+                "top_right" => AnchorKind::TopRight,
+                "center_left" => AnchorKind::CenterLeft,
+                "center" => AnchorKind::Center,
+                "center_right" => AnchorKind::CenterRight,
+                "bottom_left" => AnchorKind::BottomLeft,
+                "bottom_center" => AnchorKind::BottomCenter,
+                "bottom_right" => AnchorKind::BottomRight,
+                other => {
+                    return Err(Diagnostic::error(
+                        format!("Unknown anchor '{other}'"),
+                        self.current_span(),
+                    ))
+                }
+            },
+            other => {
+                return Err(Diagnostic::error(
+                    format!("Expected anchor identifier, found {other:?}"),
+                    self.current_span(),
+                ))
+            }
+        };
+
+        let mut offset_x = 0.0f32;
+        let mut offset_y = 0.0f32;
+
+        if *self.peek() == TokenKind::OpenParen {
+            self.advance();
+            if *self.peek() != TokenKind::CloseParen {
+                offset_x = match self.parse_dim()? {
+                    DimVal::Px(v) => v,
+                    _ => 0.0,
+                };
+            }
+            if *self.peek() == TokenKind::Comma {
+                self.advance();
+                if *self.peek() != TokenKind::CloseParen {
+                    offset_y = match self.parse_dim()? {
+                        DimVal::Px(v) => v,
+                        _ => 0.0,
+                    };
+                }
+            }
+            self.expect(TokenKind::CloseParen)?;
+        }
+
+        Ok(Anchor {
+            kind,
+            offset_x,
+            offset_y,
+        })
+    }
+
+    fn parse_blend_mode(&mut self) -> Result<BlendMode, Diagnostic> {
+        match self.advance().kind {
+            TokenKind::Ident(id) => match id.as_str() {
+                "normal" => Ok(BlendMode::Normal),
+                "add" | "additive" => Ok(BlendMode::Add),
+                "multiply" => Ok(BlendMode::Multiply),
+                "screen" => Ok(BlendMode::Screen),
+                other => Err(Diagnostic::error(
+                    format!("Unknown blend mode '{other}'"),
+                    self.current_span(),
+                )),
+            },
+            other => Err(Diagnostic::error(
+                format!("Expected blend mode, found {other:?}"),
+                self.current_span(),
+            )),
+        }
+    }
+
+    fn parse_scale_mode(&mut self) -> Result<ScaleMode, Diagnostic> {
+        match self.advance().kind {
+            TokenKind::Ident(id) => match id.as_str() {
+                "fit" | "contain" => Ok(ScaleMode::Fit),
+                "fill" | "cover" => Ok(ScaleMode::Fill),
+                "stretch" => Ok(ScaleMode::Stretch),
+                other => Err(Diagnostic::error(
+                    format!("Unknown scale mode '{other}'"),
+                    self.current_span(),
+                )),
+            },
+            other => Err(Diagnostic::error(
+                format!("Expected scale mode, found {other:?}"),
+                self.current_span(),
+            )),
         }
     }
 
@@ -274,7 +478,12 @@ impl Parser {
         let content = match self.advance().kind {
             TokenKind::StringLit(s) => s,
             TokenKind::Ident(id) => id,
-            other => return Err(Diagnostic::error(format!("Expected text content, found {other:?}"), self.current_span())),
+            other => {
+                return Err(Diagnostic::error(
+                    format!("Expected text content, found {other:?}"),
+                    self.current_span(),
+                ))
+            }
         };
         self.expect(TokenKind::CloseParen)?;
         self.expect(TokenKind::OpenBrace)?;
@@ -308,7 +517,9 @@ impl Parser {
                             font_weight = w;
                         }
                     }
-                    _ => { self.advance(); }
+                    _ => {
+                        self.advance();
+                    }
                 }
             }
         }
@@ -328,89 +539,140 @@ impl Parser {
         let start_span = self.expect(TokenKind::Clip)?.span;
         let src = match self.advance().kind {
             TokenKind::StringLit(s) => s,
-            other => return Err(Diagnostic::error(format!("Expected clip source path, found {other:?}"), self.current_span())),
+            other => {
+                return Err(Diagnostic::error(
+                    format!("Expected clip source path, found {other:?}"),
+                    self.current_span(),
+                ))
+            }
         };
         self.expect(TokenKind::OpenBrace)?;
 
-        let mut duration = None;
-        let mut trim_start = None;
-        let mut trim_end = None;
-        let mut overlays = Vec::new();
+        let mut clip = ClipNode {
+            src,
+            duration: None,
+            trim_start: None,
+            trim_end: None,
+            width: None,
+            height: None,
+            x: None,
+            y: None,
+            anchor: None,
+            scale_mode: None,
+            radius: None,
+            opacity: None,
+            blend: None,
+            z_index: 0,
+            volume: None,
+            muted: false,
+            fade_in: None,
+            fade_out: None,
+            overlays: Vec::new(),
+            audio: Vec::new(),
+            span: start_span,
+        };
 
         while *self.peek() != TokenKind::CloseBrace && *self.peek() != TokenKind::Eof {
             match self.peek() {
-                TokenKind::Overlay => overlays.push(self.parse_overlay_node()?),
-                TokenKind::Ident(id) if id == "duration" => {
+                TokenKind::Overlay => clip.overlays.push(self.parse_overlay_node()?),
+                TokenKind::Audio => clip.audio.push(self.parse_audio_node()?),
+                TokenKind::Ident(id) => {
+                    let prop = id.clone();
                     self.advance();
                     self.expect(TokenKind::Colon)?;
-                    if let TokenKind::Seconds(s) = self.advance().kind {
-                        duration = Some(s);
+                    match prop.as_str() {
+                        "duration" => clip.duration = Some(self.parse_time_seconds()?),
+                        "trim" => {
+                            clip.trim_start = Some(self.parse_time_seconds()?);
+                            self.expect(TokenKind::DotDot)?;
+                            clip.trim_end = Some(self.parse_time_seconds()?);
+                        }
+                        "width" => clip.width = Some(self.parse_dim()?),
+                        "height" => clip.height = Some(self.parse_dim()?),
+                        "x" | "left" => clip.x = Some(self.parse_dim()?),
+                        "y" | "top" => clip.y = Some(self.parse_dim()?),
+                        "anchor" => clip.anchor = Some(self.parse_anchor()?),
+                        "scale" | "scale_mode" => clip.scale_mode = Some(self.parse_scale_mode()?),
+                        "radius" => {
+                            if let TokenKind::Pixels(px) = self.advance().kind {
+                                clip.radius = Some(px);
+                            }
+                        }
+                        "opacity" => clip.opacity = Some(self.parse_expr()?),
+                        "blend" | "blend_mode" => clip.blend = Some(self.parse_blend_mode()?),
+                        "z_index" | "z" => {
+                            clip.z_index = self.parse_signed_number()?.round() as i32;
+                        }
+                        "volume" => clip.volume = Some(self.parse_expr()?),
+                        "muted" | "mute" => clip.muted = self.parse_bool()?,
+                        "fade_in" => clip.fade_in = Some(self.parse_time_seconds()?),
+                        "fade_out" => clip.fade_out = Some(self.parse_time_seconds()?),
+                        _ => {
+                            self.advance();
+                        }
                     }
                 }
-                TokenKind::Ident(id) if id == "trim" => {
+                _ => {
                     self.advance();
-                    self.expect(TokenKind::Colon)?;
-                    if let TokenKind::Seconds(start) = self.advance().kind {
-                        trim_start = Some(start);
-                    }
-                    self.expect(TokenKind::DotDot)?;
-                    if let TokenKind::Seconds(end) = self.advance().kind {
-                        trim_end = Some(end);
-                    }
                 }
-                _ => { self.advance(); }
             }
         }
 
         self.expect(TokenKind::CloseBrace)?;
-        Ok(ClipNode {
-            src,
-            duration,
-            trim_start,
-            trim_end,
-            overlays,
-            span: start_span,
-        })
+        Ok(clip)
     }
 
     fn parse_audio_node(&mut self) -> Result<AudioNode, Diagnostic> {
         let start_span = self.expect(TokenKind::Audio)?.span;
         let src = match self.advance().kind {
             TokenKind::StringLit(s) => s,
-            other => return Err(Diagnostic::error(format!("Expected audio source path, found {other:?}"), self.current_span())),
+            other => {
+                return Err(Diagnostic::error(
+                    format!("Expected audio source path, found {other:?}"),
+                    self.current_span(),
+                ))
+            }
         };
         self.expect(TokenKind::OpenBrace)?;
 
         let mut start = 0.0;
+        let mut duration = None;
+        let mut trim_start = None;
+        let mut trim_end = None;
         let mut volume = 1.0;
+        let mut volume_expr = None;
+        let mut muted = false;
         let mut fade_in = None;
         let mut fade_out = None;
+        let mut pan = 0.0;
+        let mut loop_audio = false;
 
         while *self.peek() != TokenKind::CloseBrace && *self.peek() != TokenKind::Eof {
             if let TokenKind::Ident(id) = self.advance().kind {
                 self.expect(TokenKind::Colon)?;
                 match id.as_str() {
-                    "start" => {
-                        if let TokenKind::Seconds(s) = self.advance().kind {
-                            start = s;
-                        }
+                    "start" => start = self.parse_time_seconds()?,
+                    "duration" => duration = Some(self.parse_time_seconds()?),
+                    "trim" => {
+                        trim_start = Some(self.parse_time_seconds()?);
+                        self.expect(TokenKind::DotDot)?;
+                        trim_end = Some(self.parse_time_seconds()?);
                     }
                     "volume" => {
-                        if let TokenKind::Number(v) = self.advance().kind {
+                        let expr = self.parse_expr()?;
+                        if let Expr::Num(v) = expr {
                             volume = v as f32;
                         }
+                        volume_expr = Some(expr);
                     }
-                    "fade_in" => {
-                        if let TokenKind::Seconds(s) = self.advance().kind {
-                            fade_in = Some(s);
-                        }
+                    "muted" | "mute" => muted = self.parse_bool()?,
+                    "fade_in" => fade_in = Some(self.parse_time_seconds()?),
+                    "fade_out" => fade_out = Some(self.parse_time_seconds()?),
+                    "pan" => pan = self.parse_signed_number()? as f32,
+                    "loop" => loop_audio = self.parse_bool()?,
+                    _ => {
+                        self.advance();
                     }
-                    "fade_out" => {
-                        if let TokenKind::Seconds(s) = self.advance().kind {
-                            fade_out = Some(s);
-                        }
-                    }
-                    _ => { self.advance(); }
                 }
             }
         }
@@ -419,9 +681,16 @@ impl Parser {
         Ok(AudioNode {
             src,
             start,
+            duration,
+            trim_start,
+            trim_end,
             volume,
+            volume_expr,
+            muted,
             fade_in,
             fade_out,
+            pan,
+            loop_audio,
             span: start_span,
         })
     }
@@ -429,20 +698,60 @@ impl Parser {
     fn parse_overlay_node(&mut self) -> Result<OverlayNode, Diagnostic> {
         let start_span = self.expect(TokenKind::Overlay)?.span;
         self.expect(TokenKind::At)?;
-        let at = match self.advance().kind {
-            TokenKind::Seconds(s) => s,
-            other => return Err(Diagnostic::error(format!("Expected overlay start time, found {other:?}"), self.current_span())),
-        };
+        let at = self.parse_time_seconds()?;
         self.expect(TokenKind::For)?;
-        let duration = match self.advance().kind {
-            TokenKind::Seconds(s) => s,
-            other => return Err(Diagnostic::error(format!("Expected overlay duration, found {other:?}"), self.current_span())),
+        let duration = self.parse_time_seconds()?;
+
+        let mut anchor = None;
+        let content = match self.peek() {
+            TokenKind::Box => OverlayContent::Box(self.parse_box_node()?),
+            TokenKind::Clip => OverlayContent::Clip(self.parse_clip_node()?),
+            TokenKind::OpenBrace => {
+                let brace_span = self.advance().span;
+                if matches!(self.peek(), TokenKind::Ident(id) if id == "anchor") {
+                    self.advance();
+                    self.expect(TokenKind::Colon)?;
+                    anchor = Some(self.parse_anchor()?);
+                }
+
+                let inner = match self.peek() {
+                    TokenKind::Box => {
+                        let mut b = self.parse_box_node()?;
+                        if b.anchor.is_none() {
+                            b.anchor = anchor;
+                        }
+                        OverlayContent::Box(b)
+                    }
+                    TokenKind::Clip => {
+                        let mut c = self.parse_clip_node()?;
+                        if c.anchor.is_none() {
+                            c.anchor = anchor;
+                        }
+                        OverlayContent::Clip(c)
+                    }
+                    _ => {
+                        let mut b = self.parse_box_body(brace_span)?;
+                        if b.anchor.is_none() {
+                            b.anchor = anchor;
+                        }
+                        OverlayContent::Box(b)
+                    }
+                };
+                self.expect(TokenKind::CloseBrace)?;
+                inner
+            }
+            other => {
+                return Err(Diagnostic::error(
+                    format!("Expected overlay block or node, found {other:?}"),
+                    self.current_span(),
+                ))
+            }
         };
 
-        let content = self.parse_box_node()?;
         Ok(OverlayNode {
             at,
             duration,
+            anchor,
             content,
             span: start_span,
         })
@@ -452,7 +761,12 @@ impl Parser {
         let start_span = self.expect(TokenKind::Transition)?.span;
         let name = match self.advance().kind {
             TokenKind::Ident(id) => id,
-            other => return Err(Diagnostic::error(format!("Expected transition name, found {other:?}"), self.current_span())),
+            other => {
+                return Err(Diagnostic::error(
+                    format!("Expected transition name, found {other:?}"),
+                    self.current_span(),
+                ))
+            }
         };
 
         self.expect(TokenKind::OpenParen)?;
@@ -461,9 +775,7 @@ impl Parser {
             if let TokenKind::Ident(id) = self.advance().kind {
                 if id == "duration" {
                     self.expect(TokenKind::Colon)?;
-                    if let TokenKind::Seconds(s) = self.advance().kind {
-                        duration = s;
-                    }
+                    duration = self.parse_time_seconds()?;
                 }
             }
         }
@@ -478,9 +790,8 @@ impl Parser {
 
     fn parse_expr(&mut self) -> Result<Expr, Diagnostic> {
         match self.peek() {
-            TokenKind::Number(n) => {
-                let val = *n;
-                self.advance();
+            TokenKind::Number(_) | TokenKind::Minus => {
+                let val = self.parse_signed_number()?;
                 Ok(Expr::Num(val))
             }
             TokenKind::Spring => {
@@ -494,14 +805,13 @@ impl Parser {
                 while *self.peek() != TokenKind::CloseParen && *self.peek() != TokenKind::Eof {
                     if let TokenKind::Ident(id) = self.advance().kind {
                         self.expect(TokenKind::Colon)?;
-                        if let TokenKind::Number(val) = self.advance().kind {
-                            match id.as_str() {
-                                "from" => from = val,
-                                "to" => to = val,
-                                "stiffness" => stiffness = val,
-                                "damping" => damping = val,
-                                _ => {}
-                            }
+                        let val = self.parse_signed_number()?;
+                        match id.as_str() {
+                            "from" => from = val,
+                            "to" => to = val,
+                            "stiffness" => stiffness = val,
+                            "damping" => damping = val,
+                            _ => {}
                         }
                     }
                     if *self.peek() == TokenKind::Comma {
@@ -509,7 +819,12 @@ impl Parser {
                     }
                 }
                 self.expect(TokenKind::CloseParen)?;
-                Ok(Expr::Spring { from, to, stiffness, damping })
+                Ok(Expr::Spring {
+                    from,
+                    to,
+                    stiffness,
+                    damping,
+                })
             }
             TokenKind::Animate => {
                 self.advance();
@@ -517,22 +832,26 @@ impl Parser {
                 let mut keyframes = Vec::new();
 
                 while *self.peek() != TokenKind::CloseParen && *self.peek() != TokenKind::Eof {
-                    let from_val = match self.advance().kind {
-                        TokenKind::Number(n) => n,
-                        other => return Err(Diagnostic::error(format!("Expected keyframe start value, found {other:?}"), self.current_span())),
-                    };
+                    let from_val = self.parse_signed_number()?;
                     self.expect(TokenKind::Arrow)?;
-                    let to_val = match self.advance().kind {
-                        TokenKind::Number(n) => n,
-                        other => return Err(Diagnostic::error(format!("Expected keyframe target value, found {other:?}"), self.current_span())),
-                    };
+                    let to_val = self.parse_signed_number()?;
                     self.expect(TokenKind::At)?;
-                    let at_time = match self.advance().kind {
-                        TokenKind::Seconds(s) => s,
-                        other => return Err(Diagnostic::error(format!("Expected keyframe at timestamp, found {other:?}"), self.current_span())),
+                    let at_time = self.parse_time_seconds()?;
+
+                    let duration = if *self.peek() == TokenKind::DotDot {
+                        self.advance();
+                        let end_time = self.parse_time_seconds()?;
+                        Some((end_time - at_time).max(0.0))
+                    } else {
+                        None
                     };
 
-                    keyframes.push(Keyframe { from_val, to_val, at_time, duration: None });
+                    keyframes.push(Keyframe {
+                        from_val,
+                        to_val,
+                        at_time,
+                        duration,
+                    });
                     if *self.peek() == TokenKind::Comma {
                         self.advance();
                     }
@@ -540,7 +859,10 @@ impl Parser {
                 self.expect(TokenKind::CloseParen)?;
                 Ok(Expr::Animate(keyframes))
             }
-            other => Err(Diagnostic::error(format!("Expected expression, found {other:?}"), self.current_span())),
+            other => Err(Diagnostic::error(
+                format!("Expected expression, found {other:?}"),
+                self.current_span(),
+            )),
         }
     }
 }

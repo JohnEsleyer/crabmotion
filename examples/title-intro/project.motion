@@ -1,0 +1,32 @@
+project {
+    resolution: 1280x720
+    fps: 30
+    background: #10131c
+}
+
+// An animated title scene followed by source footage.
+box {
+    duration: 3s
+    direction: column
+    align_items: center
+    justify_content: center
+    padding: 36px
+    background: #10131c
+    opacity: spring(from: 0.0, to: 1.0, stiffness: 220, damping: 18)
+
+    text("A DAY IN MOTION") {
+        font_family: "Inter"
+        font_weight: bold
+        font_size: 42px
+        color: #ffffff
+    }
+}
+
+transition cross_dissolve(duration: 0.5s)
+
+clip "clip.mp4" {
+    duration: 14.44s
+    scale: fill
+    volume: 0.7
+    fade_in: 0.5s
+}

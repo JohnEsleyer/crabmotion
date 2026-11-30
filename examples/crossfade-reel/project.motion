@@ -1,0 +1,45 @@
+project {
+    resolution: 1280x720
+    fps: 30
+    background: #10131c
+}
+
+// A separate track can be mixed with the audio embedded in both video clips.
+audio "shot-a.mp4" {
+    start: 0s
+    duration: 15.25s
+    volume: animate(0.0 -> 0.35 at 0.0s .. 1.0s, 0.35 -> 0.2 at 7.0s .. 8.0s)
+    fade_out: 1.0s
+    pan: -0.15
+}
+
+// Overlap neighboring shots with a short cross dissolve.
+clip "shot-a.mp4" {
+    duration: 8s
+    scale: fill
+    volume: 0.75
+    fade_out: 0.75s
+}
+
+transition cross_dissolve(duration: 0.75s)
+
+clip "shot-b.mp4" {
+    duration: 8s
+    scale: fill
+    volume: 0.8
+    fade_in: 0.75s
+}
+
+// Picture-in-picture B-roll over the second shot.
+overlay at 9s for 4s {
+    anchor: bottom_right(32px, 32px)
+    clip "shot-a.mp4" {
+        width: 360px
+        height: 202px
+        scale: fill
+        radius: 16px
+        opacity: 0.9
+        muted: true
+        z_index: 2
+    }
+}

@@ -1,0 +1,10 @@
+project {
+    resolution: 1280x720
+    fps: 30
+    background: #10131c
+}
+
+// Use a short section from the middle of a longer source clip.
+clip "clip.mp4" {
+    trim: 2.0s .. 8.0s
+}

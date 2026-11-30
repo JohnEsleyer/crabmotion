@@ -1,0 +1,49 @@
+project {
+    resolution: 1280x720
+    fps: 30
+    background: #10131c
+}
+
+// Two muted clips share the canvas in a responsive split-screen layout.
+box {
+    duration: 8s
+    direction: row
+
+    clip "../two-shot-cut/shot-a.mp4" {
+        width: 50%
+        height: 100%
+        scale: fill
+        muted: true
+    }
+
+    clip "../two-shot-cut/shot-b.mp4" {
+        width: 50%
+        height: 100%
+        scale: fill
+        muted: true
+    }
+}
+
+// A third shot is composited above the split-screen as an anchored overlay.
+overlay at 2s for 4s {
+    anchor: bottom_right(32px, 32px)
+    clip "../crossfade-reel/shot-a.mp4" {
+        width: 320px
+        height: 180px
+        scale: fit
+        radius: 16px
+        opacity: 0.95
+        blend: normal
+        z_index: 2
+    }
+}
+
+// Mix a source soundtrack with the PiP clip's embedded audio.
+audio "../crossfade-reel/shot-b.mp4" {
+    start: 0s
+    duration: 8s
+    volume: 0.45
+    fade_in: 0.5s
+    fade_out: 1s
+    pan: 0.1
+}

@@ -1,0 +1,14 @@
+project {
+    resolution: 1280x720
+    fps: 30
+    background: #10131c
+}
+
+// Join two source clips end to end.
+clip "shot-a.mp4" {
+    duration: 8s
+}
+
+clip "shot-b.mp4" {
+    duration: 8s
+}
