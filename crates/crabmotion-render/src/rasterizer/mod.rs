@@ -51,12 +51,94 @@ impl FrameBuffer {
             }
         }
     }
+
+    pub fn blit_rgba(&mut self, src: &[u8], src_w: u32, src_h: u32, dst_x: i32, dst_y: i32, opacity: f32) {
+        let opacity = opacity.clamp(0.0, 1.0);
+        if opacity <= 0.0 || src_w == 0 || src_h == 0 {
+            return;
+        }
+        if src.len() < (src_w as usize) * (src_h as usize) * 4 {
+            return;
+        }
+
+        let x0 = dst_x.max(0) as u32;
+        let y0 = dst_y.max(0) as u32;
+        let x1 = ((dst_x as i64) + (src_w as i64)).min(self.width as i64).max(0) as u32;
+        let y1 = ((dst_y as i64) + (src_h as i64)).min(self.height as i64).max(0) as u32;
+
+        if x0 >= x1 || y0 >= y1 {
+            return;
+        }
+
+        let src_x_off = (x0 as i64 - dst_x as i64) as u32;
+        let src_y_off = (y0 as i64 - dst_y as i64) as u32;
+
+        for py in y0..y1 {
+            let sy = src_y_off + (py - y0);
+            let dst_row = (py * self.width) as usize;
+            let src_row = (sy * src_w) as usize;
+
+            for px in x0..x1 {
+                let sx = src_x_off + (px - x0);
+                let s_idx = (src_row + sx as usize) * 4;
+                let d_idx = (dst_row + px as usize) * 4;
+
+                let raw_a = src[s_idx + 3];
+                if raw_a == 0 {
+                    continue;
+                }
+                if raw_a == 255 && opacity >= 0.999 {
+                    self.data[d_idx] = src[s_idx];
+                    self.data[d_idx + 1] = src[s_idx + 1];
+                    self.data[d_idx + 2] = src[s_idx + 2];
+                    self.data[d_idx + 3] = 255;
+                } else {
+                    let src_a = (raw_a as f32 / 255.0) * opacity;
+                    let inv_a = 1.0 - src_a;
+                    let dst_a = self.data[d_idx + 3] as f32 / 255.0;
+                    let out_a = src_a + dst_a * inv_a;
+                    if out_a > 0.0 {
+                        let sr = src[s_idx] as f32;
+                        let sg = src[s_idx + 1] as f32;
+                        let sb = src[s_idx + 2] as f32;
+                        let dr = self.data[d_idx] as f32;
+                        let dg = self.data[d_idx + 1] as f32;
+                        let db = self.data[d_idx + 2] as f32;
+
+                        let factor_dst = dst_a * inv_a;
+                        self.data[d_idx] = ((sr * src_a + dr * factor_dst) / out_a).clamp(0.0, 255.0) as u8;
+                        self.data[d_idx + 1] = ((sg * src_a + dg * factor_dst) / out_a).clamp(0.0, 255.0) as u8;
+                        self.data[d_idx + 2] = ((sb * src_a + db * factor_dst) / out_a).clamp(0.0, 255.0) as u8;
+                        self.data[d_idx + 3] = (out_a.clamp(0.0, 1.0) * 255.0) as u8;
+                    }
+                }
+            }
+        }
+    }
 }
 
-pub struct SoftwareRenderer;
+pub struct Renderer {
+    video_cache: crate::video::VideoCache,
+}
 
-impl SoftwareRenderer {
-    pub fn render(scene: &SceneGraph) -> FrameBuffer {
+impl Default for Renderer {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Renderer {
+    pub fn new() -> Self {
+        Self {
+            video_cache: crate::video::VideoCache::new(),
+        }
+    }
+
+    pub fn clear_cache(&mut self) {
+        self.video_cache.clear();
+    }
+
+    pub fn render(&mut self, scene: &SceneGraph) -> FrameBuffer {
         let mut fb = FrameBuffer::new(scene.width, scene.height);
         fb.clear(scene.background);
 
@@ -115,9 +197,38 @@ impl SoftwareRenderer {
                         cursor_x += (glyph.width as f32).max(t.font_size * 0.5) + 2.0;
                     }
                 }
+                SceneNode::Video(v) => {
+                    let target_w = v.width.round().max(1.0) as u32;
+                    let target_h = v.height.round().max(1.0) as u32;
+                    if let Some(frame_rgba) = self.video_cache.get_frame(
+                        &v.src,
+                        v.source_time,
+                        target_w,
+                        target_h,
+                        scene.fps,
+                    ) {
+                        fb.blit_rgba(
+                            &frame_rgba,
+                            target_w,
+                            target_h,
+                            v.x.round() as i32,
+                            v.y.round() as i32,
+                            v.opacity,
+                        );
+                    }
+                }
             }
         }
 
         fb
+    }
+}
+
+pub struct SoftwareRenderer;
+
+impl SoftwareRenderer {
+    pub fn render(scene: &SceneGraph) -> FrameBuffer {
+        let mut renderer = Renderer::new();
+        renderer.render(scene)
     }
 }

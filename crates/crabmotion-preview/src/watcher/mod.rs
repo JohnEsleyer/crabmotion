@@ -2,7 +2,7 @@ use anyhow::Result;
 use crabmotion_compiler::parse_source;
 use crabmotion_ir::{evaluate_scene, TimelineIR};
 use crabmotion_layout::compute_layout;
-use crabmotion_render::SoftwareRenderer;
+use crabmotion_render::Renderer;
 use minifb::{Key, KeyRepeat, Window, WindowOptions};
 use notify::{Config, Event, RecommendedWatcher, RecursiveMode, Watcher};
 use std::fs;
@@ -17,7 +17,8 @@ pub fn watch_project<P: AsRef<Path>>(path: P) -> Result<()> {
     // Initial compilation
     let source = fs::read_to_string(&target_path)?;
     let project = parse_source(&source).map_err(|d| anyhow::anyhow!("{}", d.render(&source)))?;
-    let mut current_ir = TimelineIR::from_project(&project);
+    let mut current_ir = TimelineIR::from_project_with_base(&project, Some(watch_dir));
+    let mut renderer = Renderer::new();
 
     println!("==========================================================");
     println!("  Crabmotion Live Visual Preview Window");
@@ -66,7 +67,8 @@ pub fn watch_project<P: AsRef<Path>>(path: P) -> Result<()> {
                 if let Ok(new_source) = fs::read_to_string(&target_path) {
                     match parse_source(&new_source) {
                         Ok(new_project) => {
-                            current_ir = TimelineIR::from_project(&new_project);
+                            current_ir = TimelineIR::from_project_with_base(&new_project, Some(watch_dir));
+                            renderer.clear_cache();
                             window.limit_update_rate(Some(Duration::from_secs_f64(1.0 / current_ir.fps)));
                             println!("[Hot Reload] Reloaded successfully at playhead t = {:.2}s", playhead);
                         }
@@ -108,7 +110,7 @@ pub fn watch_project<P: AsRef<Path>>(path: P) -> Result<()> {
         let mut scene = evaluate_scene(&current_ir, playhead);
         compute_layout(&mut scene);
 
-        let fb = SoftwareRenderer::render(&scene);
+        let fb = renderer.render(&scene);
 
         // Responsive letterboxed presentation according to window dimensions
         let (win_w, win_h) = window.get_size();

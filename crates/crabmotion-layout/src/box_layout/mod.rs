@@ -16,10 +16,12 @@ pub fn compute_layout(scene: &mut SceneGraph) {
     };
 
     let mut children_nodes = Vec::new();
-    for node in &scene.nodes {
+    let mut scene_indices = Vec::new();
+    for (idx, node) in scene.nodes.iter().enumerate() {
         let (w, h) = match node {
             SceneNode::Box(b) => (b.width, b.height),
             SceneNode::Text(t) => (t.font_size * t.text.len() as f32 * 0.6, t.font_size * 1.3),
+            SceneNode::Video(_) => continue,
         };
 
         let child_style = Style {
@@ -38,22 +40,26 @@ pub fn compute_layout(scene: &mut SceneGraph) {
 
         if let Ok(child) = taffy.new_leaf(child_style) {
             children_nodes.push(child);
+            scene_indices.push(idx);
         }
     }
 
-    if let Ok(root) = taffy.new_with_children(root_style, &children_nodes) {
-        if taffy.compute_layout(root, Size::MAX_CONTENT).is_ok() {
-            for (i, child) in children_nodes.iter().enumerate() {
-                if let Ok(layout) = taffy.layout(*child) {
-                    if let Some(target) = scene.nodes.get_mut(i) {
-                        match target {
-                            SceneNode::Box(b) => {
-                                b.x = layout.location.x;
-                                b.y = layout.location.y;
-                            }
-                            SceneNode::Text(t) => {
-                                t.x = layout.location.x;
-                                t.y = layout.location.y;
+    if !children_nodes.is_empty() {
+        if let Ok(root) = taffy.new_with_children(root_style, &children_nodes) {
+            if taffy.compute_layout(root, Size::MAX_CONTENT).is_ok() {
+                for (i, child) in children_nodes.iter().enumerate() {
+                    if let Ok(layout) = taffy.layout(*child) {
+                        if let Some(target) = scene.nodes.get_mut(scene_indices[i]) {
+                            match target {
+                                SceneNode::Box(b) => {
+                                    b.x = layout.location.x;
+                                    b.y = layout.location.y;
+                                }
+                                SceneNode::Text(t) => {
+                                    t.x = layout.location.x;
+                                    t.y = layout.location.y;
+                                }
+                                SceneNode::Video(_) => {}
                             }
                         }
                     }

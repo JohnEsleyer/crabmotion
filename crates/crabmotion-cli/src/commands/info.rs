@@ -7,7 +7,7 @@ use crabmotion_ir::TimelineIR;
 pub fn execute(path: &Path) -> Result<()> {
     let source = fs::read_to_string(path)?;
     let project = parse_source(&source).map_err(|d| anyhow::anyhow!("{}", d.render(&source)))?;
-    let ir = TimelineIR::from_project(&project);
+    let ir = TimelineIR::from_project_with_base(&project, path.parent());
 
     println!("================ Crabmotion Timeline Info ================");
     println!("File:         {}", path.display());

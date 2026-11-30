@@ -1,11 +1,10 @@
-use crate::rasterizer::SoftwareRenderer;
+use crate::rasterizer::{FrameBuffer, SoftwareRenderer};
 use crabmotion_ir::graph::SceneGraph;
 use std::fs::File;
 use std::io::{self, Write};
 use std::path::Path;
 
-pub fn render_frame_to_ppm<P: AsRef<Path>>(scene: &SceneGraph, path: P) -> io::Result<()> {
-    let fb = SoftwareRenderer::render(scene);
+pub fn write_framebuffer_to_ppm<P: AsRef<Path>>(fb: &FrameBuffer, path: P) -> io::Result<()> {
     let mut file = File::create(path)?;
 
     // PPM header (P6 binary)
@@ -23,4 +22,9 @@ pub fn render_frame_to_ppm<P: AsRef<Path>>(scene: &SceneGraph, path: P) -> io::R
 
     file.write_all(&rgb_bytes)?;
     Ok(())
+}
+
+pub fn render_frame_to_ppm<P: AsRef<Path>>(scene: &SceneGraph, path: P) -> io::Result<()> {
+    let fb = SoftwareRenderer::render(scene);
+    write_framebuffer_to_ppm(&fb, path)
 }

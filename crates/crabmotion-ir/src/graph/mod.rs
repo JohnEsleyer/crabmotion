@@ -46,9 +46,21 @@ pub struct ResolvedText {
 }
 
 #[derive(Debug, Clone)]
+pub struct ResolvedVideo {
+    pub src: String,
+    pub source_time: f64,
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub opacity: f32,
+}
+
+#[derive(Debug, Clone)]
 pub enum SceneNode {
     Box(ResolvedBox),
     Text(ResolvedText),
+    Video(ResolvedVideo),
 }
 
 #[derive(Debug, Clone)]
@@ -56,6 +68,7 @@ pub struct SceneGraph {
     pub timestamp: f64,
     pub width: u32,
     pub height: u32,
+    pub fps: f64,
     pub background: Color,
     pub nodes: Vec<SceneNode>,
 }
